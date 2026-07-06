@@ -1,0 +1,24 @@
+services:
+  goproxy:
+    # 维护中的实现：https://github.com/goproxy/goproxy
+    # 模块 proxy + sumdb 同端口；访问日志默认很少（见 README）
+    image: ${GOPROXY_IMAGE:-swr.cn-north-4.myhuaweicloud.com/ddn-k8s/ghcr.io/goproxy/goproxy:latest}
+    container_name: e2e-goproxy
+    restart: unless-stopped
+    command:
+      - server
+      - --address=0.0.0.0:${GOPROXY_PORT:-8081}
+      - --cacher-dir=/cache
+      - --proxied-sumdbs=${SUMDB_PROXY:-sum.golang.org https://goproxy.cn/sumdb/sum.golang.org}
+      - --access-log-prefix=${ACCESS_LOG_PREFIX:-goproxy:}
+    ports:
+      - '${GOPROXY_PORT:-8081}:${GOPROXY_PORT:-8081}'
+    environment:
+      GOPROXY: ${UPSTREAM_GOPROXY:-https://goproxy.cn,direct}
+      GOMODCACHE: /tmp/gomodcache
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-127.0.0.1,localhost}
+    volumes:
+      - ./cache:/cache
+      - ./bin/goproxy:/usr/local/bin/goproxy:ro

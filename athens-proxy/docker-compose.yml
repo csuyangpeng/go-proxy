@@ -1,0 +1,41 @@
+version: "3.8"
+services:
+  athens-proxy:
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/gomods/athens:v0.15.4  # 镜像名不同
+    container_name: athens-proxy
+    # Athens 进程默认监听 3000（见 ATHENS_PORT），须映射到宿主 8081
+    ports:
+      - "8081:3000"
+    restart: always
+    # 注意：Athens 使用环境变量配置，而非 command 参数
+    environment:
+      - ATHENS_STORAGE_TYPE=disk
+      - ATHENS_DISK_STORAGE_ROOT=/ext
+      # GOPROXY 链：多一级官方代理，少落到 direct+git（golang.org/x 常走 go.googlesource.com）
+      - ATHENS_GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
+      # 镜像内 Go 默认常为 GOPROXY=proxy.golang.org；Athens 起的 go get 会继承进程环境，与上一行对齐可避免子进程绕过 goproxy.cn
+      - GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
+      # 不做 sumdb：关闭 Athens 对 /sumdb 的代理 + 进程环境关闭校验库
+      - ATHENS_SUMDB_ENABLE=false
+      - GOSUMDB=off
+      # 关键：/@v/list 等会单独 exec go，未必继承上面变量；必须注入 go 子进程（分号分隔多条）
+      - ATHENS_GO_BINARY_ENV_VARS=GOSUMDB=off
+      # 不使用 10.18.11.52 时请勿设置下列代理；若必须走公司代理再取消注释
+      # - ATHENS_NETWORK_HTTP_PROXY=http://10.18.11.52:7890
+      # - ATHENS_NETWORK_HTTPS_PROXY=http://10.18.11.52:7890
+      # - HTTP_PROXY=http://10.18.11.52:7890
+      # - HTTPS_PROXY=http://10.18.11.52:7890
+      # - NO_PROXY=localhost,127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      # 仅当经代理访问 git 仍报 HTTP/2 framing 时再启用
+      # - GIT_CONFIG_COUNT=2
+      # - GIT_CONFIG_KEY_0=http.https://github.com/.version
+      # - GIT_CONFIG_VALUE_0=HTTP/1.1
+      # - GIT_CONFIG_KEY_1=http.https://go.googlesource.com/.version
+      # - GIT_CONFIG_VALUE_1=HTTP/1.1
+    volumes:
+      - ./cacheDir:/ext
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
